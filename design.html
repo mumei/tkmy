@@ -124,7 +124,7 @@
 
   <main id="top">
     <section class="hero shell">
-      <p class="eyebrow">TKMY / トークン見えるやつ / technical design</p>
+      <p class="eyebrow">TKMY / トークン見えるやつ / 技術設計</p>
       <h1>ローカルの利用記録を、静かに集計する。</h1>
       <p class="hero__lede">CodexとClaude CodeのJSONL利用記録を端末内だけで解析し、2つの独立したメニューバー項目へトークン数と推定金額を反映する。設計の中心は、ソース別アダプター、冪等な差分集計、版管理された価格表、最小限の永続化である。</p>
       <div class="status-line" aria-label="設計方針">
@@ -391,7 +391,7 @@ daily_cost(
         <section class="chapter" id="ui">
           <h2>メニューバーUI</h2>
           <div class="decision-grid">
-            <div class="panel panel--accent"><h3>CodexStatusItem</h3><p>CodexがJSONLへ記録した一般週次利用制限の残量を表示する。開く詳細画面もCodexだけをqueryする。</p></div>
+            <div class="panel panel--accent"><h3>CodexStatusItem</h3><p>CodexがJSONLへ記録した、設定で選択した利用枠の残量を表示する。開く詳細画面もCodexだけをqueryする。</p></div>
             <div class="panel"><h3>ClaudeStatusItem</h3><p>Claude Code専用。Codexと同じview model protocolを使うが、状態とpopoverは共有しない。</p></div>
           </div>
           <div class="spec-wrap" role="region" aria-label="UI状態" tabindex="0">
@@ -399,7 +399,7 @@ daily_cost(
               <thead><tr><th>状態</th><th>メニューバー</th><th>Popover</th></tr></thead>
               <tbody>
                 <tr><th>loading</th><td>前回値を維持</td><td>既存値を維持し、ヘッダー内の小さな進行表示だけを更新する。本文バナーは表示しない</td></tr>
-                <tr><th>ready</th><td>一般週次利用制限の残量（%）</td><td>当日内訳、推定USD、52週×7日、選択日詳細</td></tr>
+                <tr><th>ready</th><td>選択した利用枠の残量（%）</td><td>当日内訳、推定USD、52週×7日、選択日詳細</td></tr>
                 <tr><th>partialCost</th><td>token表示は通常どおり</td><td>算出済み金額へ「+／一部算出不可」と価格不明モデル数</td></tr>
                 <tr><th>sourceMissing</th><td>空状態</td><td>探索した既定パスと設定導線</td></tr>
                 <tr><th>partialFailure</th><td>前回値＋警告</td><td>読めなかったファイル数。本文や絶対パスは表示しない</td></tr>
@@ -413,7 +413,7 @@ daily_cost(
             <li>詳細表示は<code>NSPopover</code>の自動位置補正を使わず、固定サイズの非アクティブ<code>NSPanel</code>を使用する。status itemの画面座標から中央直下を計算し、操作したディスプレイのvisible frame内へ8pt余白で収める。</li>
             <li>Escape、外側click、status item再clickで閉じる。</li>
             <li>非アクティブ状態でhover表示した場合も、表示中だけローカル／グローバルのmouse-downを監視し、最初の外側clickで閉じる。popover内と対象status itemのclickは除外する。</li>
-            <li>Codexの横棒と数値は、最新の<code>rate_limits</code>にある10,080分の一般週次枠を使い、<code>100 - used_percent</code>を「残り58%」の形式で表示する。モデル固有枠は一般枠と混在させない。</li>
+            <li>Codexのメーターには、設定で選んだ週間枠または短時間枠（5時間など）の残量を表示する。選んだ枠の残量を取得できないとき、残量パーセントの表示は「残り—」とし、ほかの枠の値では補わない。設定画面の「残り58%」は固定のプレビュー値。</li>
             <li>上限情報を取得できないツールでは推測値を作らず「残り—」とする。正確な当日token数、使用済み率、リセット日はツールチップに、推定金額は詳細画面に表示する。</li>
             <li>設定画面から「カラーバー」「モノクロバー」「分割」「カラー分割」「ドット」「リング」「ゲージ」「バッテリー」「縦バー」「数字のみ」の10種類をプレビュー付きで選択でき、Codex／Claude Codeの両メニューへ即時反映する。カラーはCodexを青、Claude Codeをオレンジとする。ラベルと残量パーセントは個別に表示／非表示を選べ、グラフをラベルの左または右へ配置できる。両方の文字を隠すとグラフのみ、残量パーセントだけを隠すとラベルとグラフだけになる。ただし「数字のみ」で両方を隠した場合は、設定導線を失わないようソース名を表示する。</li>
             <li>heatmapは12か月固定で1マス1日とする。期間内の最大トークン数を100%とする連続的な線形尺度で算出し、ティール、グリーン、イエロー、オレンジ、レッドのカラーレンジを補間して段階へ丸めない。色に加えてVoiceOver labelで正確な値を伝える。クリックした日は固定選択として保持する。各マスのhover中はその日を優先して下部の日別詳細へ即時表示し、hover終了時は最後にクリックした固定選択日へ戻す。</li>
@@ -421,8 +421,9 @@ daily_cost(
             <li>heatmapのセル幅はpopoverの利用可能幅から動的に算出し、52週を左右の余白なく配置する。注意書きと価格表更新日は下端の固定フッターへ集約し、本文の高さを変えない。</li>
             <li>heatmapの色相はtoken量を線形に表し、利用なしは中立色、利用量の少ない日をティール、最大の日をレッドとして5色間を連続補間する。Codex／Claude Codeで同一尺度を使い、相互比較できるようにする。金額は当日概要と選択日詳細へ別項目で表示し、同じ色尺度へ混在させない。</li>
             <li>推定金額の補足から価格表の更新日、算出方法、価格不明モデルを確認できる。</li>
-            <li>各status itemの右クリックメニューからネイティブ設定ウィンドウを開く。ウィンドウは操作したstatus itemが属するディスプレイの表示可能領域中央へ配置する。</li>
-            <li>設定画面では表示言語、ログイン時の起動、ホバー表示、自動更新確認、メーターデザイン、Codex／Claude Code各メニューの表示を即時反映する。初回起動時は<code>Locale.preferredLanguages</code>の先頭から対応言語を選び、未対応の場合は英語へフォールバックして保存する。表示言語はmac-capslockと同じ11言語（英語、日本語、ドイツ語、簡体字中国語、フランス語、韓国語、スペイン語、イタリア語、ベトナム語、タイ語、繁体字中国語）とする。設定導線を失わないよう、2つのメニューを同時には非表示にできない。情報セクションにはバージョン、MIT License、制作者だけを表示し、内部のデータ処理説明は置かない。制作者の<code>@yuto_uehara_san</code>は<code>https://x.com/yuto_uehara_san</code>へのリンクとする。</li>
+            <li>各status itemの右クリックメニューから「TKMY 設定」を開く。ウィンドウは操作したstatus itemが属するディスプレイの表示可能領域中央へ配置する。メーターが見えない場合も、FinderまたはSpotlightから起動済みのTKMYを開き直して設定に入れる。</li>
+            <li>設定画面では表示言語、ログイン時の起動、ホバー表示、自動更新確認、メーターデザイン、Codex／Claude Code各メーターの表示を即時反映する。初回起動時は<code>Locale.preferredLanguages</code>の先頭から対応言語を選び、未対応の場合は英語へフォールバックして保存する。表示言語はmac-capslockと同じ11言語（英語、日本語、ドイツ語、簡体字中国語、フランス語、韓国語、スペイン語、イタリア語、ベトナム語、タイ語、繁体字中国語）とする。TKMYの設定上は少なくとも片方のメーターを有効にする。情報セクションにはバージョン、MIT License、制作者だけを表示し、内部のデータ処理説明は置かない。制作者の<code>@yuto_uehara_san</code>は<code>https://x.com/yuto_uehara_san</code>へのリンクとする。</li>
+            <li>「TKMY 設定」→「メニューバー」→「メニューバー表示を復元」は、TKMYの設定で有効なメーターだけを対象にする。英語名は「TKMY Settings」→「Menu Bar」→「Restore Menu Bar Items」。<code>NSStatusItem.isVisible</code>はmacOSの可視性フラグを示す。フラグが有効でも、メニューバーの空きが足りなければ項目は画面に収まらない。その場合はメニューバーに空きを確保してから復元を試す。</li>
           </ul>
         </section>
 

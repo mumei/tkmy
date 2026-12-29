@@ -4,11 +4,19 @@
 
 **TKMY（トークン見えるやつ）** is an open-source macOS menu bar app that shows local Codex and Claude Code token usage as two independent meters. Each popover shows today's input/output totals, an estimated USD cost, and a 12-month daily heatmap.
 
-Right-click either meter and choose **Settings…** to control the display language, launch at login, hover-to-open behavior, automatic update checks, and the visibility of the Codex and Claude Code menu items. At least one menu item always remains visible so the settings window stays reachable.
+Right-click either meter and choose **Settings…** to open **TKMY Settings**. You can change the display language, launch at login, hover-to-open behavior, automatic update checks, and which meters appear in the menu bar. TKMY keeps at least one meter enabled in its settings.
 
 On first launch, TKMY selects a supported language from the Mac’s preferred languages. The interface can then be switched immediately between English, Japanese, German, Simplified Chinese, French, Korean, Spanish, Italian, Vietnamese, Thai, and Traditional Chinese.
 
 The app reads local JSONL usage records. Prompt text, responses, source code, project paths, and API keys are not stored.
+
+## Restore missing menu bar items
+
+1. Open TKMY from Finder or Spotlight. If TKMY just launched and its settings window did not open, open TKMY again.
+2. In **TKMY Settings** → **Menu Bar**, click **Restore Menu Bar Items**. This restores only the meters enabled in TKMY settings.
+3. If the menu bar is crowded, free up space by hiding other menu bar items or switching to an app with fewer menus, then try again. macOS can hide an enabled item when there is too little room to show it.
+
+On macOS 26, if TKMY appears under **System Settings** → **Menu Bar** → **Allow in the Menu Bar**, check that it is enabled there. [Apple’s guide to Menu Bar settings](https://support.apple.com/guide/mac-help/change-menu-bar-settings-mchlad96d366/26/mac/26)
 
 ## Status
 

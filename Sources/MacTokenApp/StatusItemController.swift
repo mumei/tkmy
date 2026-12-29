@@ -78,13 +78,10 @@ final class StatusItemController: NSObject {
             .sink { [weak self] usage in self?.updateDetailPanelSize(for: usage) }
             .store(in: &cancellables)
         menuVisibilityPublisher
+            .removeDuplicates()
+            .dropFirst()
             .receive(on: RunLoop.main)
-            .sink { [weak self] isVisible in
-                guard let self else { return }
-                if !isVisible { self.close() }
-                self.statusItem.isVisible = isVisible
-                self.statusItemsDidChange()
-            }
+            .sink { [weak self] _ in self?.syncMenuVisibility() }
             .store(in: &cancellables)
         settings.$codexQuotaWindow
             .receive(on: RunLoop.main)
@@ -114,7 +111,24 @@ final class StatusItemController: NSObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateTitle() }
             .store(in: &cancellables)
-        updateTitle()
+        syncMenuVisibility()
+    }
+
+    func restoreMenuBarItem() {
+        guard settings.isMenuVisible(for: viewModel.source) else { return }
+        syncMenuVisibility()
+    }
+
+    private func syncMenuVisibility() {
+        let isEnabled = settings.isMenuVisible(for: viewModel.source)
+        if isEnabled {
+            statusItem.isVisible = true
+            updateTitle()
+        } else {
+            close()
+            statusItem.isVisible = false
+            statusItemsDidChange()
+        }
     }
 
     func close() {
@@ -153,7 +167,8 @@ final class StatusItemController: NSObject {
     }
 
     private func showPopover(activateApplication: Bool) {
-        guard let button = statusItem.button, !detailPanel.isVisible else { return }
+        guard settings.isMenuVisible(for: viewModel.source), statusItem.isVisible,
+              let button = statusItem.button, !detailPanel.isVisible else { return }
         closeOtherPopovers(self)
         positionDetailPanel(relativeTo: button)
         installClickMonitors()
@@ -201,6 +216,8 @@ final class StatusItemController: NSObject {
     }
 
     private func updateTitle() {
+        guard settings.isMenuVisible(for: viewModel.source) else { return }
+
         quotaResetTimer?.invalidate()
         quotaResetTimer = nil
         let total = viewModel.todayUsage?.tokens.total

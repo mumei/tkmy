@@ -9,10 +9,18 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let settings: AppSettings
     private var cancellables: Set<AnyCancellable> = []
 
-    init(settings: AppSettings, updateController: UpdateController) {
+    init(
+        settings: AppSettings,
+        updateController: UpdateController,
+        restoreMenuBarItems: @escaping () -> Void
+    ) {
         self.settings = settings
         let hostingController = NSHostingController(
-            rootView: SettingsView(settings: settings, updateController: updateController)
+            rootView: SettingsView(
+                settings: settings,
+                updateController: updateController,
+                restoreMenuBarItems: restoreMenuBarItems
+            )
         )
         let window = NSWindow(contentViewController: hostingController)
         window.title = L10n.text("settings_title")

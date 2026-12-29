@@ -87,7 +87,9 @@ final class QuotaWindowSelectionTests: XCTestCase {
         let settings = AppSettings(defaults: defaults)
         settings.codexQuotaWindow = .shortTerm
         settings.claudeQuotaWindow = .fable
-        let settingsView = SettingsView(settings: settings, updateController: UpdateController())
+        let settingsView = SettingsView(
+            settings: settings, updateController: UpdateController(), restoreMenuBarItems: {}
+        )
         try capture(NSHostingView(rootView: settingsView), name: "quota-window-settings", width: 520, height: 520)
         let account = QuotaAccount(source: .claudeCode, email: "synthetic@example.com")
         let now = Date()
@@ -108,7 +110,9 @@ final class QuotaWindowSelectionTests: XCTestCase {
         let settings = AppSettings(defaults: defaults)
         settings.claudeQuotaDirectories = "/example/Claude account A\n/example/Claude account B"
         settings.claudeQuotaProfileID = "/example/Claude account B"
-        let view = SettingsView(settings: settings, updateController: UpdateController())
+        let view = SettingsView(
+            settings: settings, updateController: UpdateController(), restoreMenuBarItems: {}
+        )
         try capture(NSHostingView(rootView: Form { view.claudeAccountFoldersSection }.formStyle(.grouped)),
             name: "claude-account-folder-settings", width: 520, height: 360)
     }
