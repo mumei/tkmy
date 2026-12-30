@@ -191,11 +191,12 @@ public struct ClaudeAccountRateLimitProvider: Sendable {
         process.standardInput = input
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
+        // Stdout can still contain unread responses when the process exits.
+        // Finish the collector after the pipe has been drained to EOF.
         output.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
             if data.isEmpty { collector.finish() } else { collector.append(data) }
         }
-        process.terminationHandler = { _ in collector.finish() }
         defer {
             try? input.fileHandleForWriting.close()
             output.fileHandleForReading.readabilityHandler = nil

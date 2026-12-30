@@ -39,6 +39,8 @@ private func profileFixture() throws -> (URL, URL, URL) {
     read quota || exit 0
     echo get_usage >> "$CLAUDE_CONFIG_DIR/requests.txt"
     echo "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"tkmy-usage\",\"response\":{\"rate_limits_available\":true,\"rate_limits\":{\"five_hour\":{\"utilization\":$used,\"resets_at\":\"2030-01-01T00:00:00Z\"}}}}}"
+    # Exercise stdout delivery when the CLI exits immediately after its final response.
+    exit 0
     """#
     try Data(script.utf8).write(to: cli)
     try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cli.path)
@@ -79,8 +81,16 @@ func claudeSessionMismatchIsRejectedBeforeRequestingQuota(mode: String) async th
     defer { try? FileManager.default.removeItem(at: root) }
     let provider = ClaudeAccountRateLimitProvider(executableURL: root.appendingPathComponent("fake-claude"),
         environment: ["PATH":"/usr/bin:/bin", "TKMY_SYNTH_MODE":"display-org"], configDirectory: a)
-    guard case let .identified(account, _) = await provider.fetch() else { Issue.record("Expected documented display organization"); return }
+    let result = await provider.fetch(observedAt: Date(timeIntervalSince1970: 1_800_000_000))
+    guard case let .identified(account, samples) = result else {
+        let requests = try? String(contentsOf: a.appendingPathComponent("requests.txt"), encoding: .utf8)
+        Issue.record("Expected documented display organization, got \(result). Requests: \(requests ?? "none")")
+        return
+    }
     #expect(account.organizationID == "org-a")
+    #expect(samples.count == 1)
+    #expect(samples.first?.remainingPercent == 73)
+    #expect(samples.first?.quotaAccountID == account.id)
 }
 
 @Test func missingExplicitFolderNeverFallsBackToAnotherLogin() async throws {
