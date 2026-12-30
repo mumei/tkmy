@@ -34,7 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let updates = UpdateController()
             let settingsWindowController = SettingsWindowController(
                 settings: settings,
-                updateController: updates
+                updateController: updates,
+                restoreMenuBarItems: { [weak self] in
+                    self?.statusControllers.forEach { $0.restoreMenuBarItem() }
+                }
             )
             self.settingsWindowController = settingsWindowController
             for model in viewModels {

@@ -9,13 +9,19 @@ import UsageDomain
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     let updateController: UpdateController
+    let restoreMenuBarItems: () -> Void
 
     @State private var automaticallyChecksForUpdates: Bool
     @State private var showingOpenSourceLicenses = false
 
-    init(settings: AppSettings, updateController: UpdateController) {
+    init(
+        settings: AppSettings,
+        updateController: UpdateController,
+        restoreMenuBarItems: @escaping () -> Void
+    ) {
         self.settings = settings
         self.updateController = updateController
+        self.restoreMenuBarItems = restoreMenuBarItems
         _automaticallyChecksForUpdates = State(
             initialValue: updateController.automaticallyChecksForUpdates
         )
@@ -52,6 +58,20 @@ struct SettingsView: View {
             Section(L10n.text("menubar")) {
                 Toggle(L10n.text("show_codex"), isOn: menuVisibilityBinding(for: .codex))
                 Toggle(L10n.text("show_claude"), isOn: menuVisibilityBinding(for: .claudeCode))
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Button(L10n.text("restore_menu_bar_items"), action: restoreMenuBarItems)
+
+                    Text(L10n.text("menu_bar_space_hint"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    if #available(macOS 26.0, *) {
+                        Text(L10n.text("menu_bar_permission_hint"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
 
                 Picker(L10n.text("codex_quota_window"), selection: $settings.codexQuotaWindow) {
                     ForEach([AppSettings.QuotaWindow.weekly, .shortTerm]) { value in
