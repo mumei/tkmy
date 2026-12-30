@@ -49,7 +49,7 @@ fi
 sparkle_framework="$bin_dir/Sparkle.framework"
 if [[ -d "$sparkle_framework" ]]; then
   if [[ -n "${TKMY_BUILD_ARCH:-}" ]]; then
-    /usr/bin/lipo -verify_arch "$TKMY_BUILD_ARCH" "$sparkle_framework/Sparkle"
+    /usr/bin/lipo "$sparkle_framework/Sparkle" -verify_arch "$TKMY_BUILD_ARCH"
   fi
   cp -R "$sparkle_framework" "$contents/Frameworks/"
 elif [[ -n "${TKMY_BUILD_ARCH:-}" ]]; then
