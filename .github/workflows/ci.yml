@@ -2,6 +2,15 @@ name: CI
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner (Intel fallback tests natively, builds arm64)
+        required: true
+        default: macos-15
+        type: choice
+        options:
+          - macos-15
+          - macos-15-intel
   pull_request:
   push:
     branches: [main]
@@ -11,7 +20,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     steps:
       - uses: actions/checkout@v7
       - name: Select Xcode
@@ -40,7 +49,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Build release app bundle
-        run: ./Scripts/build-app.sh
+        run: TKMY_BUILD_ARCH=arm64 ./Scripts/build-app.sh
       - name: Validate app bundle
         run: |
           test -x .build/app/TKMY.app/Contents/MacOS/TKMY
