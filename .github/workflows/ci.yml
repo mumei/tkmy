@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: macOS runner (Intel fallback tests natively, builds arm64)
+        description: macOS runner (Intel fallback splits rendering tests, builds arm64)
         required: true
         default: macos-15
         type: choice
@@ -38,8 +38,15 @@ jobs:
             version="${path:t:r}"
             Scripts/validate-changelog.sh "$path" "$version"
           done
-      - name: Test
+      - name: Test (all suites on Apple Silicon)
+        if: ${{ runner.arch == 'ARM64' }}
         run: swift test
+      - name: Test (Intel fallback; rendering suites require Apple Silicon)
+        if: ${{ runner.arch == 'X64' }}
+        run: |
+          echo "Intel hosted virtual GPU may abort in MTLLoader; run the three rendering suites on Apple Silicon before release."
+          echo "Deferred to native Apple Silicon: SourceUsagePopoverRenderingTests, QuotaHistoryScrollingTests, QuotaHistorySelectionTests."
+          swift test --no-parallel --skip 'SourceUsagePopoverRenderingTests|QuotaHistoryScrollingTests|QuotaHistorySelectionTests'
       - name: Upload UI snapshots
         if: always()
         uses: actions/upload-artifact@v7

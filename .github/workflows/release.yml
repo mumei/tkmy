@@ -13,6 +13,11 @@ on:
         options:
           - macos-15
           - macos-15-intel
+      arm64_tests_verified:
+        description: Exact-source full native Apple Silicon tests passed (required for Intel fallback)
+        required: true
+        default: false
+        type: boolean
       version:
         description: Release version without the v prefix (for example, 0.1.0)
         required: true
@@ -57,9 +62,15 @@ jobs:
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
     steps:
       - name: Validate release source
+        env:
+          ARM64_TESTS_VERIFIED: ${{ inputs.arm64_tests_verified }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF_NAME" != "main" ]]; then
             echo "Production releases must run from main." >&2
+            exit 1
+          fi
+          if [[ "$(uname -m)" == "x86_64" && "$ARM64_TESTS_VERIFIED" != "true" ]]; then
+            echo "Intel fallback requires full native Apple Silicon tests on this source." >&2
             exit 1
           fi
 
