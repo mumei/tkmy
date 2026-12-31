@@ -131,6 +131,10 @@ jobs:
             .build/release-assets/appcast.xml \
             "$RELEASE_VERSION" \
             "$GITHUB_REPOSITORY"
+          swift Scripts/verify-sparkle-update.swift \
+            .build/release-assets/appcast.xml \
+            ".build/release-assets/TKMY-${RELEASE_VERSION}.zip" \
+            .build/app/TKMY.app/Contents/Info.plist
 
       - name: Create signed DMG
         run: |

@@ -189,38 +189,162 @@ final class UsagePricingTests: XCTestCase {
 
     func testBundledCatalogCoversCurrentCodexModelFamilies() throws {
         let catalog = try PricingCatalog.bundled().validated()
-        for model in ["gpt-5.4", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-6-astra", "gpt-6-sol", "gpt-6.1-sol", "gpt-6-luna"] {
+        for model in [
+            "gpt-5.4", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna",
+            "gpt-6-astra", "gpt-6-sol", "gpt-6.1-sol", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra",
+        ] {
             XCTAssertNotNil(catalog.pricing(for: model), "Missing reviewed pricing for \(model)")
         }
         XCTAssertNil(catalog.pricing(for: "gpt-5.3-codex-spark"))
     }
 
-    func testBundledCatalogPricesAstraAndSolAliasAtCurrentRates() throws {
+    func testBundledCatalogPricesAstraSolAndLunaByModelAndDate() throws {
         let calculator = try UsagePriceCalculator(catalog: PricingCatalog.bundled().validated())
-        let allCategories = TokenBreakdown(
-            input: 10_000,
-            cacheCreate5m: 20_000,
-            cacheCreate1h: 30_000,
-            cacheRead: 40_000,
-            output: 50_000
-        )
-
-        let astra = try calculator.price(makeEvent(model: "gpt-6-astra", tokens: allCategories))
-        XCTAssertEqual(astra, EventPrice(costMicrosUSD: 3_265_000, basis: .catalog(canonicalModel: "gpt-6-astra")))
-
-        let sol = try calculator.price(makeEvent(model: "gpt-5.6-2026-09-01", tokens: allCategories))
-        XCTAssertEqual(sol, EventPrice(costMicrosUSD: 1_306_000, basis: .catalog(canonicalModel: "gpt-5.6-sol")))
-
-        let newSol = try calculator.price(makeEvent(model: "gpt-6-sol", tokens: allCategories))
-        XCTAssertEqual(newSol, EventPrice(costMicrosUSD: 653_000, basis: .catalog(canonicalModel: "gpt-6-sol")))
-
-        let sol61 = try calculator.price(makeEvent(model: "gpt-6.1-sol", tokens: allCategories))
-        XCTAssertEqual(sol61, EventPrice(costMicrosUSD: 649_000, basis: .catalog(canonicalModel: "gpt-6.1-sol")))
+        let tokens = TokenBreakdown(input: 10_000, cacheRead: 40_000, output: 50_000)
+        let observedAt = try utcDay("2026-10-01")
+        let cases: [(model: String, canonical: String, cost: Int64)] = [
+            ("gpt-6-astra", "gpt-6-astra", 2_640_000),
+            ("gpt-5.6-2026-09-01", "gpt-5.6-sol", 1_056_000),
+            ("gpt-6-sol", "gpt-6-sol", 528_000),
+            ("gpt-6.1-sol", "gpt-6.1-sol", 524_000),
+            ("gpt-6-luna", "gpt-6-luna", 26_400),
+        ]
+        for testCase in cases {
+            let event = makeEvent(model: testCase.model, tokens: tokens, occurredAt: observedAt)
+            XCTAssertEqual(try calculator.price(event), EventPrice(
+                costMicrosUSD: testCase.cost, basis: .catalog(canonicalModel: testCase.canonical)
+            ))
+        }
         XCTAssertEqual(calculator.pricing(for: "gpt-6.1-sol-2026-09-30")?.canonicalName, "gpt-6.1-sol")
         XCTAssertNil(calculator.pricing(for: "gpt-6.1-sol-high"))
+    }
 
-        let luna = try calculator.price(makeEvent(model: "gpt-6-luna", tokens: allCategories))
-        XCTAssertEqual(luna, EventPrice(costMicrosUSD: 32_650, basis: .catalog(canonicalModel: "gpt-6-luna")))
+    func testLongContextUsesInputAndCacheReadAndChargesTheWholeEvent() throws {
+        let calculator = try UsagePriceCalculator.bundled()
+        let observedAt = try utcDay("2026-12-31")
+        let cases: [(model: String, shortCost: Int64, longCost: Int64)] = [
+            ("gpt-6.3-astra", 2_028_800, 3_857_601),
+            ("gpt-6.2-sol", 507_200, 964_400),
+            ("gpt-6.1-sol", 507_200, 964_400),
+        ]
+        for testCase in cases {
+            for cacheRead: Int64 in [71_999, 72_000, 72_001] {
+                let tokens = TokenBreakdown(input: 200_000, cacheRead: cacheRead, output: 10_000, reasoningOutput: 5_000)
+                let event = makeEvent(model: testCase.model, tokens: tokens, occurredAt: observedAt)
+                XCTAssertEqual(try calculator.price(event).costMicrosUSD,
+                               cacheRead > 72_000 ? testCase.longCost : testCase.shortCost, testCase.model)
+            }
+        }
+    }
+
+    func testNewOfficialRatesStartAtTheAPIReleaseDate() throws {
+        let calculator = try UsagePriceCalculator.bundled()
+        let cases: [(model: String, day: String, cost: Int64)] = [
+            ("gpt-6.2-sol", "2026-11-17", 20_000),
+            ("gpt-6.3-astra", "2026-12-11", 80_000),
+        ]
+        let tokens = TokenBreakdown(input: 10_000)
+        for testCase in cases {
+            let start = try utcDay(testCase.day)
+            let before = makeEvent(model: testCase.model, tokens: tokens, occurredAt: start.addingTimeInterval(-1))
+            XCTAssertEqual(try calculator.price(before), EventPrice(
+                costMicrosUSD: nil, basis: .unknownRate(canonicalModel: testCase.model)
+            ))
+            let atStart = makeEvent(model: testCase.model, tokens: tokens, occurredAt: start)
+            XCTAssertEqual(try calculator.price(atStart).costMicrosUSD, testCase.cost)
+        }
+    }
+
+    func testHistoricalFivePointSixPricesAndUncertainBoundary() throws {
+        let calculator = try UsagePriceCalculator.bundled()
+        let cases: [(model: String, day: String, shortCost: Int64?)] = [
+            ("gpt-5.6-terra", "2026-07-29", 25_000),
+            ("gpt-5.6-terra", "2026-07-30", 20_000),
+            ("gpt-5.6-luna", "2026-07-29", 10_000),
+            ("gpt-5.6-luna", "2026-07-30", 2_000),
+            ("gpt-5.6", "2026-08-20", 50_000),
+            ("gpt-5.6", "2026-08-21", 40_000),
+            ("gpt-5.6", "2026-11-29", 40_000),
+            ("gpt-5.6", "2026-11-30", nil),
+            ("gpt-5.6", "2026-12-01", 50_000),
+        ]
+        for testCase in cases {
+            let event = makeEvent(model: testCase.model, tokens: .init(input: 10_000), occurredAt: try utcDay(testCase.day))
+            XCTAssertEqual(try calculator.price(event).costMicrosUSD, testCase.shortCost, testCase.day)
+        }
+        let earlyLong = makeEvent(model: "gpt-5.6", tokens: .init(input: 272_001), occurredAt: try utcDay("2026-08-20"))
+        XCTAssertNil(try calculator.price(earlyLong).costMicrosUSD)
+        let promoLong = makeEvent(model: "gpt-5.6", tokens: .init(input: 272_001), occurredAt: try utcDay("2026-08-21"))
+        XCTAssertEqual(try calculator.price(promoLong).costMicrosUSD, 2_176_008)
+    }
+
+    func testAutoReviewRemainsUnknownWithoutARecordedCost() throws {
+        let calculator = try UsagePriceCalculator.bundled()
+        let observedAt = try utcDay("2026-12-31")
+        let tokens = TokenBreakdown(input: 100)
+        let unknown = makeEvent(model: "codex-auto-review", tokens: tokens, occurredAt: observedAt)
+        XCTAssertEqual(try calculator.price(unknown), EventPrice(
+            costMicrosUSD: nil, basis: .unknownModel(requestedModel: "codex-auto-review")
+        ))
+        let recorded = makeEvent(model: "codex-auto-review", sourceCost: 0, tokens: tokens, occurredAt: observedAt)
+        XCTAssertEqual(try calculator.price(recorded), EventPrice(costMicrosUSD: 0, basis: .sourceReported))
+    }
+
+    func testRecordedPriceOverridesOtherUnknownOrEstimatedRates() throws {
+        let calculator = try UsagePriceCalculator.bundled()
+        let model = "gpt-6.3-astra"
+        let observedAt = try utcDay("2026-12-31")
+        let unsupportedCacheWrite = makeEvent(model: model, tokens: .init(cacheCreate5m: 1), occurredAt: observedAt)
+        XCTAssertEqual(try calculator.price(unsupportedCacheWrite), EventPrice(
+            costMicrosUSD: nil, basis: .unknownRate(canonicalModel: model)
+        ))
+        for date in [try utcDay("2026-12-10"), observedAt] {
+            let recorded = makeEvent(
+                model: model, sourceCost: 9, tokens: .init(input: 300_000, cacheCreate5m: 1), occurredAt: date
+            )
+            XCTAssertEqual(try calculator.price(recorded), EventPrice(costMicrosUSD: 9, basis: .sourceReported))
+        }
+    }
+
+    func testDecemberThirtyFirstSyntheticTotalsMatchTheEstimateAndUnknownCount() throws {
+        var jst = Calendar(identifier: .gregorian)
+        jst.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let observedAt = try utcDay("2026-12-31")
+        // Synthetic row splits preserve the reported aggregates and long-context classification.
+        let groups: [(model: String, rows: Int, input: Int64, output: Int64, cacheRead: Int64)] = [
+            ("gpt-6.3-astra", 12, 127_831, 3_124, 1_344_780),
+            ("gpt-6.2-sol", 4, 344_669, 982, 1_023_379),
+            ("gpt-6.1-sol", 7, 149_789, 656, 890_877),
+            ("codex-auto-review", 3, 114_060, 492, 58_489),
+        ]
+        let events = groups.flatMap { group in
+            (0..<group.rows).map { index in
+                func share(_ total: Int64) -> Int64 {
+                    let rows = Int64(group.rows)
+                    return total / rows + (Int64(index) < total % rows ? 1 : 0)
+                }
+                // Preserve the original 6.1 Sol price after rounding once per event.
+                let cacheRead = group.model == "gpt-6.1-sol" ? (index < 6 ? 127_271 : 127_251) : share(group.cacheRead)
+                return makeEvent(key: "\(group.model)-\(index)", model: group.model, tokens: .init(
+                    input: share(group.input), cacheRead: cacheRead, output: share(group.output)
+                ), occurredAt: observedAt)
+            }
+        }
+
+        let oldCatalog = PricingCatalog(schemaVersion: 1, effectiveDate: "2026-09-30", provenance: [], models: [
+            ModelPricing(canonicalName: "gpt-6.1-sol", rates: .init(input: 2_000_000, output: 10_000_000, cacheRead: 100_000)),
+        ])
+        let before = try UsagePriceCalculator(catalog: oldCatalog).dailyUsage(events: events, calendar: jst)
+        XCTAssertEqual(before.first?.knownCostMicrosUSD, 395_225)
+        XCTAssertEqual(before.first?.unknownCostEventCount, 19)
+
+        let calculator = try UsagePriceCalculator.bundled()
+        var report = UsageReportAccumulator(calendar: jst)
+        for event in events { try report.add(event, calculator: calculator) }
+        XCTAssertEqual(report.dailyUsage, try calculator.dailyUsage(events: events, calendar: jst))
+        XCTAssertEqual(report.dailyUsage.first?.tokens, .init(input: 736_349, cacheRead: 3_317_525, output: 5_254))
+        XCTAssertEqual(report.dailyUsage.first?.knownCostMicrosUSD, 3_678_827)
+        XCTAssertEqual(report.dailyUsage.first?.unknownCostEventCount, 3)
     }
 
     func testBundledCatalogPricesNewClaudeFamiliesAcrossTokenCategories() throws {
@@ -266,7 +390,7 @@ final class UsagePricingTests: XCTestCase {
 
     func testBundledCatalogEffectiveDateReflectsReviewedPricing() throws {
         let catalog = try PricingCatalog.bundled().validated()
-        XCTAssertEqual(catalog.effectiveDate, "2026-09-30")
+        XCTAssertEqual(catalog.effectiveDate, "2026-12-11")
     }
 
     func testDuplicateAliasIsRejected() {
@@ -279,6 +403,18 @@ final class UsagePricingTests: XCTestCase {
         )
         XCTAssertThrowsError(try UsagePriceCalculator(catalog: catalog)) {
             XCTAssertEqual($0 as? PricingCatalogError, .duplicateModelOrAlias("alias-a"))
+        }
+    }
+
+    func testOverlappingOrInvalidPricePeriodsAreRejected() {
+        let rates = makeRates()
+        for start in ["2026-01-15", "2026-02-30"] {
+            let historical = DatedTokenRates(effectiveFrom: "2026-01-01", effectiveUntil: "2026-02-01", rates: rates)
+            let model = ModelPricing(canonicalName: "model-a", rates: rates, effectiveFrom: start, previousRates: [historical])
+            let catalog = PricingCatalog(schemaVersion: 1, effectiveDate: "2026-02-01", provenance: [], models: [model])
+            XCTAssertThrowsError(try UsagePriceCalculator(catalog: catalog)) {
+                XCTAssertEqual($0 as? PricingCatalogError, .invalidPricePeriod("model-a"))
+            }
         }
     }
 
@@ -324,6 +460,10 @@ final class UsagePricingTests: XCTestCase {
 
     private func makeRates() -> TokenRates {
         TokenRates(input: 1_000_000, output: 2_000_000, cacheCreate5m: 3_000_000, cacheCreate1h: 4_000_000, cacheRead: 5_000_000)
+    }
+
+    private func utcDay(_ day: String) throws -> Date {
+        try XCTUnwrap(ISO8601DateFormatter().date(from: "\(day)T00:00:00Z"))
     }
 
     private func makeEvent(

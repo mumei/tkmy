@@ -1,7 +1,49 @@
 {
   "schemaVersion": 1,
-  "effectiveDate": "2026-09-30",
+  "effectiveDate": "2026-12-11",
   "provenance": [
+    {
+      "provider": "OpenAI",
+      "url": "https://developers.openai.com/api/docs/pricing",
+      "retrievedAt": "2027-01-01",
+      "note": "Reviewed Standard text-token rates. Long-context rates apply above 272,000 input tokens including cached input and cover the entire request. The app estimates request size from each stored event. OpenAI cache-write terms do not provide rates for the stored 5-minute and 1-hour categories."
+    },
+    {
+      "provider": "OpenAI",
+      "url": "https://developers.openai.com/api/docs/changelog",
+      "retrievedAt": "2027-01-01",
+      "note": "API release dates bound the applicable rates. GPT-6.2 Sol launched November 17 and GPT-6.3 Astra December 11, 2026. The changelog also records the July 30 GPT-5.6 Terra and Luna price cuts and the August 21 GPT-5.6 Sol promotion."
+    },
+    {
+      "provider": "OpenAI",
+      "url": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      "retrievedAt": "2027-01-01",
+      "note": "GPT-6.2 Sol Standard short and long context text-token pricing. Input, cached input, and output are priced separately."
+    },
+    {
+      "provider": "OpenAI",
+      "url": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+      "retrievedAt": "2027-01-01",
+      "note": "GPT-6.3 Astra Standard short and long context text-token pricing. Input, cached input, and output are priced separately."
+    },
+    {
+      "provider": "OpenAI",
+      "url": "https://openai.com/index/previewing-gpt-5-6-sol/",
+      "retrievedAt": "2027-01-01",
+      "note": "Launch pricing for GPT-5.6 Sol, Terra, and Luna. Historical long-context prices before the reviewed price cuts are left unknown."
+    },
+    {
+      "provider": "OpenAI",
+      "url": "https://developers.openai.com/api/docs/pricing?context-length=long",
+      "retrievedAt": "2027-01-01",
+      "note": "The previously indexed official pricing table listed the GPT-5.6 Sol promotion through its November 30 boundary. The exact transition time was unspecified, so November 30 UTC is left unpriced and the published regular rate resumes on December 1 UTC."
+    },
+    {
+      "provider": "OpenAI",
+      "url": "https://developers.openai.com/api/docs/pricing?wvideo=akzb57a5z3",
+      "retrievedAt": "2027-01-01",
+      "note": "The previously indexed official table recorded GPT-5.6 Sol promotional short rates of $4 input, $0.40 cached input, and $20 output and long rates of $8, $0.80, and $30 per million tokens."
+    },
     {
       "provider": "OpenAI",
       "url": "https://developers.openai.com/api/docs/models/gpt-5-codex",
@@ -72,134 +114,254 @@
   "models": [
     {
       "canonicalName": "gpt-5-codex",
-      "aliases": ["gpt-5", "gpt-5-2025-08-07"],
+      "aliases": [],
+      "effectiveFrom": "2025-09-23",
       "rates": {
         "input": 1250000,
         "output": 10000000,
-        "cacheCreate5m": 1250000,
-        "cacheCreate1h": 1250000,
+        "cacheRead": 125000
+      }
+    },
+    {
+      "canonicalName": "gpt-5",
+      "aliases": [],
+      "effectiveFrom": "2025-08-07",
+      "rates": {
+        "input": 1250000,
+        "output": 10000000,
         "cacheRead": 125000
       }
     },
     {
       "canonicalName": "gpt-5.3-codex",
       "aliases": [],
+      "effectiveFrom": "2026-02-24",
       "rates": {
         "input": 1750000,
         "output": 14000000,
-        "cacheCreate5m": 1750000,
-        "cacheCreate1h": 1750000,
         "cacheRead": 175000
       }
     },
     {
       "canonicalName": "gpt-5.4",
       "aliases": [],
+      "effectiveFrom": "2026-03-05",
       "rates": {
         "input": 2500000,
         "output": 15000000,
-        "cacheCreate5m": 2500000,
-        "cacheCreate1h": 2500000,
         "cacheRead": 250000
+      },
+      "longContextRates": {
+        "input": 5000000,
+        "output": 22500000,
+        "cacheRead": 500000
       }
     },
     {
       "canonicalName": "gpt-5.4-mini",
       "aliases": [],
+      "effectiveFrom": "2026-03-17",
       "rates": {
         "input": 750000,
         "output": 4500000,
-        "cacheCreate5m": 750000,
-        "cacheCreate1h": 750000,
         "cacheRead": 75000
       }
     },
     {
       "canonicalName": "gpt-5.5",
       "aliases": [],
+      "effectiveFrom": "2026-04-24",
       "rates": {
         "input": 5000000,
         "output": 30000000,
-        "cacheCreate5m": 5000000,
-        "cacheCreate1h": 5000000,
         "cacheRead": 500000
+      },
+      "longContextRates": {
+        "input": 10000000,
+        "output": 45000000,
+        "cacheRead": 1000000
       }
     },
     {
       "canonicalName": "gpt-5.6-sol",
       "aliases": ["gpt-5.6"],
+      "effectiveFrom": "2026-12-01",
       "rates": {
-        "input": 4000000,
-        "output": 20000000,
-        "cacheCreate5m": 5000000,
-        "cacheCreate1h": 5000000,
-        "cacheRead": 400000
-      }
+        "input": 5000000,
+        "output": 30000000,
+        "cacheRead": 500000
+      },
+      "longContextRates": {
+        "input": 10000000,
+        "output": 45000000,
+        "cacheRead": 1000000
+      },
+      "previousRates": [
+        {
+          "effectiveFrom": "2026-07-09",
+          "effectiveUntil": "2026-08-21",
+          "rates": {
+            "input": 5000000,
+            "output": 30000000,
+            "cacheRead": 500000
+          }
+        },
+        {
+          "effectiveFrom": "2026-08-21",
+          "effectiveUntil": "2026-11-30",
+          "rates": {
+            "input": 4000000,
+            "output": 20000000,
+            "cacheRead": 400000
+          },
+          "longContextRates": {
+            "input": 8000000,
+            "output": 30000000,
+            "cacheRead": 800000
+          }
+        }
+      ]
     },
     {
       "canonicalName": "gpt-6-astra",
       "aliases": [],
+      "effectiveFrom": "2026-09-03",
       "rates": {
         "input": 10000000,
         "output": 50000000,
-        "cacheCreate5m": 12500000,
-        "cacheCreate1h": 12500000,
         "cacheRead": 1000000
+      },
+      "longContextRates": {
+        "input": 20000000,
+        "output": 75000000,
+        "cacheRead": 2000000
       }
     },
     {
       "canonicalName": "gpt-6-sol",
       "aliases": [],
+      "effectiveFrom": "2026-09-22",
       "rates": {
         "input": 2000000,
         "output": 10000000,
-        "cacheCreate5m": 2500000,
-        "cacheCreate1h": 2500000,
         "cacheRead": 200000
+      },
+      "longContextRates": {
+        "input": 4000000,
+        "output": 15000000,
+        "cacheRead": 400000
       }
     },
     {
       "canonicalName": "gpt-6.1-sol",
       "aliases": [],
+      "effectiveFrom": "2026-09-29",
       "rates": {
         "input": 2000000,
         "output": 10000000,
-        "cacheCreate5m": 2500000,
-        "cacheCreate1h": 2500000,
         "cacheRead": 100000
+      },
+      "longContextRates": {
+        "input": 4000000,
+        "output": 15000000,
+        "cacheRead": 200000
       }
     },
     {
       "canonicalName": "gpt-6-luna",
       "aliases": [],
+      "effectiveFrom": "2026-09-22",
       "rates": {
         "input": 100000,
         "output": 500000,
-        "cacheCreate5m": 125000,
-        "cacheCreate1h": 125000,
         "cacheRead": 10000
+      },
+      "longContextRates": {
+        "input": 200000,
+        "output": 750000,
+        "cacheRead": 20000
       }
     },
     {
       "canonicalName": "gpt-5.6-terra",
       "aliases": [],
+      "effectiveFrom": "2026-07-30",
       "rates": {
         "input": 2000000,
         "output": 12000000,
-        "cacheCreate5m": 2500000,
-        "cacheCreate1h": 2500000,
         "cacheRead": 200000
-      }
+      },
+      "longContextRates": {
+        "input": 4000000,
+        "output": 18000000,
+        "cacheRead": 400000
+      },
+      "previousRates": [
+        {
+          "effectiveFrom": "2026-07-09",
+          "effectiveUntil": "2026-07-30",
+          "rates": {
+            "input": 2500000,
+            "output": 15000000,
+            "cacheRead": 250000
+          }
+        }
+      ]
     },
     {
       "canonicalName": "gpt-5.6-luna",
       "aliases": [],
+      "effectiveFrom": "2026-07-30",
       "rates": {
         "input": 200000,
         "output": 1200000,
-        "cacheCreate5m": 250000,
-        "cacheCreate1h": 250000,
         "cacheRead": 20000
+      },
+      "longContextRates": {
+        "input": 400000,
+        "output": 1800000,
+        "cacheRead": 40000
+      },
+      "previousRates": [
+        {
+          "effectiveFrom": "2026-07-09",
+          "effectiveUntil": "2026-07-30",
+          "rates": {
+            "input": 1000000,
+            "output": 6000000,
+            "cacheRead": 100000
+          }
+        }
+      ]
+    },
+    {
+      "canonicalName": "gpt-6.2-sol",
+      "aliases": [],
+      "effectiveFrom": "2026-11-17",
+      "rates": {
+        "input": 2000000,
+        "output": 10000000,
+        "cacheRead": 100000
+      },
+      "longContextRates": {
+        "input": 4000000,
+        "output": 15000000,
+        "cacheRead": 200000
+      }
+    },
+    {
+      "canonicalName": "gpt-6.3-astra",
+      "aliases": [],
+      "effectiveFrom": "2026-12-11",
+      "rates": {
+        "input": 8000000,
+        "output": 40000000,
+        "cacheRead": 400000
+      },
+      "longContextRates": {
+        "input": 16000000,
+        "output": 60000000,
+        "cacheRead": 800000
       }
     },
     {

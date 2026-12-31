@@ -402,6 +402,8 @@ public struct SourceUsagePopoverView: View {
                 Text(L10n.text("cost_note"))
                     .lineLimit(1)
                     .minimumScaleFactor(0.65)
+                    .help(L10n.text("cost_context_note"))
+                    .accessibilityHint(L10n.text("cost_context_note"))
 
                 Spacer(minLength: 8)
 

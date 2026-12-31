@@ -50,14 +50,13 @@ public struct PricingCatalog: Codable, Equatable, Sendable {
             throw PricingCatalogError.unsupportedSchemaVersion(schemaVersion)
         }
 
+        let dateFormatter = Self.pricingDateFormatter()
         var names = Set<String>()
         for model in models {
             guard !model.canonicalName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw PricingCatalogError.emptyModelName
             }
-            for rate in model.rates.allRates where rate < 0 {
-                throw PricingCatalogError.negativeRate(model.canonicalName)
-            }
+            _ = try model.resolvedPricePeriods(using: dateFormatter)
             for name in [model.canonicalName] + model.aliases {
                 let normalized = Self.normalize(name)
                 guard !normalized.isEmpty else { throw PricingCatalogError.emptyAlias(model.canonicalName) }
@@ -83,6 +82,16 @@ public struct PricingCatalog: Codable, Equatable, Sendable {
 
     static func normalize(_ name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    static func pricingDateFormatter() -> DateFormatter {
+        // Published dates are day-granular. Use UTC independently of the report's display timezone.
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .gmt
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
     }
 
     static func removingSnapshotDate(from name: String) -> String {
@@ -121,11 +130,81 @@ public struct ModelPricing: Codable, Equatable, Sendable {
     public let canonicalName: String
     public let aliases: [String]
     public let rates: TokenRates
+    public let effectiveFrom: String?
+    public let longContextRates: TokenRates?
+    public let previousRates: [DatedTokenRates]?
 
-    public init(canonicalName: String, aliases: [String] = [], rates: TokenRates) {
+    public init(
+        canonicalName: String, aliases: [String] = [], rates: TokenRates,
+        effectiveFrom: String? = nil, longContextRates: TokenRates? = nil,
+        previousRates: [DatedTokenRates]? = nil
+    ) {
         self.canonicalName = canonicalName
         self.aliases = aliases
         self.rates = rates
+        self.effectiveFrom = effectiveFrom
+        self.longContextRates = longContextRates
+        self.previousRates = previousRates
+    }
+
+    private func priceDate(_ date: String?, using formatter: DateFormatter) throws -> Date? {
+        guard let date else { return nil }
+        guard let parsed = formatter.date(from: date), formatter.string(from: parsed) == date else {
+            throw PricingCatalogError.invalidPricePeriod(canonicalName)
+        }
+        return parsed
+    }
+
+    func resolvedPricePeriods(using formatter: DateFormatter) throws -> [ResolvedPricePeriod] {
+        var periods: [ResolvedPricePeriod] = []
+        func append(from: String?, until: String?, rates: TokenRates, longRates: TokenRates?) throws {
+            let start = try priceDate(from, using: formatter)
+            let end = try priceDate(until, using: formatter)
+            if let start, let end, start >= end {
+                throw PricingCatalogError.invalidPricePeriod(canonicalName)
+            }
+            if let previous = periods.last {
+                guard let start, let previousEnd = previous.end, previousEnd <= start else {
+                    throw PricingCatalogError.invalidPricePeriod(canonicalName)
+                }
+            }
+            if (rates.allRates + (longRates?.allRates ?? [])).contains(where: { $0 < 0 }) {
+                throw PricingCatalogError.negativeRate(canonicalName)
+            }
+            periods.append(ResolvedPricePeriod(start: start, end: end, rates: rates, longContextRates: longRates))
+        }
+        for period in previousRates ?? [] {
+            try append(from: period.effectiveFrom, until: period.effectiveUntil,
+                       rates: period.rates, longRates: period.longContextRates)
+        }
+        try append(from: effectiveFrom, until: nil, rates: rates, longRates: longContextRates)
+        return periods
+    }
+}
+
+/// A published historical price period, with inclusive start and exclusive end dates in UTC.
+public struct DatedTokenRates: Codable, Equatable, Sendable {
+    public let effectiveFrom: String
+    public let effectiveUntil: String
+    public let rates: TokenRates
+    public let longContextRates: TokenRates?
+
+    public init(effectiveFrom: String, effectiveUntil: String, rates: TokenRates, longContextRates: TokenRates? = nil) {
+        self.effectiveFrom = effectiveFrom
+        self.effectiveUntil = effectiveUntil
+        self.rates = rates
+        self.longContextRates = longContextRates
+    }
+}
+
+struct ResolvedPricePeriod: Sendable {
+    let start: Date?
+    let end: Date?
+    let rates: TokenRates
+    let longContextRates: TokenRates?
+
+    func contains(_ date: Date) -> Bool {
+        (start.map { date >= $0 } ?? true) && (end.map { date < $0 } ?? true)
     }
 }
 
@@ -134,15 +213,16 @@ public struct ModelPricing: Codable, Equatable, Sendable {
 public struct TokenRates: Codable, Equatable, Sendable {
     public let input: Int64
     public let output: Int64
-    public let cacheCreate5m: Int64
-    public let cacheCreate1h: Int64
+    /// Nil when the source does not publish a price for this cache-write duration.
+    public let cacheCreate5m: Int64?
+    public let cacheCreate1h: Int64?
     public let cacheRead: Int64
 
     public init(
         input: Int64,
         output: Int64,
-        cacheCreate5m: Int64,
-        cacheCreate1h: Int64,
+        cacheCreate5m: Int64? = nil,
+        cacheCreate1h: Int64? = nil,
         cacheRead: Int64
     ) {
         self.input = input
@@ -152,7 +232,7 @@ public struct TokenRates: Codable, Equatable, Sendable {
         self.cacheRead = cacheRead
     }
 
-    var allRates: [Int64] { [input, output, cacheCreate5m, cacheCreate1h, cacheRead] }
+    var allRates: [Int64] { [input, output, cacheCreate5m, cacheCreate1h, cacheRead].compactMap { $0 } }
 }
 
 public enum PricingCatalogError: Error, Equatable {
@@ -162,4 +242,5 @@ public enum PricingCatalogError: Error, Equatable {
     case emptyAlias(String)
     case duplicateModelOrAlias(String)
     case negativeRate(String)
+    case invalidPricePeriod(String)
 }
