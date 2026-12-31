@@ -191,7 +191,7 @@ final class UsagePricingTests: XCTestCase {
         let catalog = try PricingCatalog.bundled().validated()
         for model in [
             "gpt-5.4", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna",
-            "gpt-6-astra", "gpt-6-sol", "gpt-6.1-sol", "gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra",
+            "gpt-6-astra", "gpt-6-sol", "gpt-6.1-sol", "gpt-6-luna", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.3-astra",
         ] {
             XCTAssertNotNil(catalog.pricing(for: model), "Missing reviewed pricing for \(model)")
         }
@@ -224,6 +224,7 @@ final class UsagePricingTests: XCTestCase {
         let observedAt = try utcDay("2026-12-31")
         let cases: [(model: String, shortCost: Int64, longCost: Int64)] = [
             ("gpt-6.3-astra", 2_028_800, 3_857_601),
+            ("gpt-6.2-astra", 2_028_800, 3_857_601),
             ("gpt-6.2-sol", 507_200, 964_400),
             ("gpt-6.1-sol", 507_200, 964_400),
         ]
@@ -240,6 +241,7 @@ final class UsagePricingTests: XCTestCase {
     func testNewOfficialRatesStartAtTheAPIReleaseDate() throws {
         let calculator = try UsagePriceCalculator.bundled()
         let cases: [(model: String, day: String, cost: Int64)] = [
+            ("gpt-6.2-astra", "2026-11-17", 80_000),
             ("gpt-6.2-sol", "2026-11-17", 20_000),
             ("gpt-6.3-astra", "2026-12-11", 80_000),
         ]

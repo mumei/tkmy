@@ -12,13 +12,19 @@
       "provider": "OpenAI",
       "url": "https://developers.openai.com/api/docs/changelog",
       "retrievedAt": "2027-01-01",
-      "note": "API release dates bound the applicable rates. GPT-6.2 Sol launched November 17 and GPT-6.3 Astra December 11, 2026. The changelog also records the July 30 GPT-5.6 Terra and Luna price cuts and the August 21 GPT-5.6 Sol promotion."
+      "note": "API release dates bound the applicable rates. GPT-6.2 Astra and Sol launched November 17 and GPT-6.3 Astra December 11, 2026. The changelog also records the July 30 GPT-5.6 Terra and Luna price cuts and the August 21 GPT-5.6 Sol promotion."
     },
     {
       "provider": "OpenAI",
       "url": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
       "retrievedAt": "2027-01-01",
       "note": "GPT-6.2 Sol Standard short and long context text-token pricing. Input, cached input, and output are priced separately."
+    },
+    {
+      "provider": "OpenAI",
+      "url": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+      "retrievedAt": "2027-01-01",
+      "note": "GPT-6.2 Astra Standard short and long context text-token pricing. Input, cached input, and output are priced separately."
     },
     {
       "provider": "OpenAI",
@@ -48,7 +54,7 @@
       "provider": "OpenAI",
       "url": "https://developers.openai.com/api/docs/models/gpt-5-codex",
       "retrievedAt": "2026-08-03",
-      "note": "GPT-5-Codex standard text-token pricing. The page lists input, cached input, and output; cache creation uses ordinary input pricing in this catalog."
+      "note": "GPT-5-Codex standard text-token pricing. The page lists input, cached input, and output."
     },
     {
       "provider": "OpenAI",
@@ -60,19 +66,19 @@
       "provider": "OpenAI",
       "url": "https://developers.openai.com/api/docs/pricing",
       "retrievedAt": "2026-09-06",
-      "note": "Standard short-context pricing for current GPT-5.4, GPT-5.5, GPT-5.6, and GPT-6 families. GPT-5.6 Sol uses the promotional rate listed when retrieved; this catalog makes no assumption about its expiry or future rate. Estimates exclude long-context premiums and non-standard service tiers."
+      "note": "Historical Standard short-context pricing for GPT-5.4, GPT-5.5, GPT-5.6, and GPT-6 families. The GPT-5.6 Sol promotion was in effect on the retrieval date."
     },
     {
       "provider": "OpenAI",
       "url": "https://developers.openai.com/api/docs/models/gpt-6-astra",
       "retrievedAt": "2026-09-06",
-      "note": "GPT-6 Astra cache writes cost 1.25x input. Prompts above 272K input tokens have higher full-request rates; this catalog uses the Standard short-context rates from the pricing page."
+      "note": "GPT-6 Astra has separate Standard short-context and full-request long-context pricing above 272,000 input tokens."
     },
     {
       "provider": "OpenAI",
       "url": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
       "retrievedAt": "2026-09-06",
-      "note": "The gpt-5.6 alias routes to GPT-5.6 Sol. The published promotional pricing is available at least through November 21, 2026; no future price is assumed."
+      "note": "The gpt-5.6 alias routes to GPT-5.6 Sol. The model page reported the original promotional window at the retrieval date."
     },
     {
       "provider": "Anthropic",
@@ -96,7 +102,7 @@
       "provider": "OpenAI",
       "url": "https://developers.openai.com/api/docs/pricing",
       "retrievedAt": "2026-09-25",
-      "note": "GPT-6 Sol and Luna Standard short-context text-token prices, including 1.25x cache writes. Long-context and other service tiers are excluded."
+      "note": "Initial GPT-6 Sol and Luna Standard short-context text-token price review."
     },
     {
       "provider": "Anthropic",
@@ -333,6 +339,21 @@
           }
         }
       ]
+    },
+    {
+      "canonicalName": "gpt-6.2-astra",
+      "aliases": [],
+      "effectiveFrom": "2026-11-17",
+      "rates": {
+        "input": 8000000,
+        "output": 40000000,
+        "cacheRead": 400000
+      },
+      "longContextRates": {
+        "input": 16000000,
+        "output": 60000000,
+        "cacheRead": 800000
+      }
     },
     {
       "canonicalName": "gpt-6.2-sol",
