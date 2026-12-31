@@ -20,9 +20,9 @@ macOS 26では、**システム設定** → **メニューバー** → **メニ�
 
 ## 開発状況
 
-このリポジトリには、MVPとして動作するSwift Packageの実装が含まれています。表示金額はAPI単価に基づく見積もりです。実際の請求額とは異なる場合があります。
+このリポジトリには、MVPとして動作するSwift Packageの実装が含まれています。
 
-同梱の価格表は、GPT-6.1 Sol、GPT-6 Astra／Sol／Luna、GPT-5.6 Sol／Terra／Luna、従来の対応Codexモデルに加え、Claude Fable 5.1／5、Mythos 5.1／5、Opus 5.5／5／4.8／4.7／4.6／4.5、Sonnet 5／4.6、Haiku 4.5に対応しています。価格表には料金の出典と確認日を記載しています。 [OpenAIの公式料金表](https://developers.openai.com/api/docs/pricing) · [GPT-6.1 Solのモデル情報](https://developers.openai.com/api/docs/models/gpt-6.1-sol) · [Claudeの公式料金表](https://platform.claude.com/docs/en/about-claude/pricing)
+同梱の価格表は、GPT-6.3 Astra、GPT-6.2 Astra／Sol、GPT-6.1 Sol、GPT-6 Astra／Sol／Luna、GPT-5.6 Sol／Terra／Luna、従来の対応Codexモデルに加え、Claude Fable 5.1／5、Mythos 5.1／5、Opus 5.5／5／4.8／4.7／4.6／4.5、Sonnet 5／4.6、Haiku 4.5に対応しています。価格表には料金の出典と確認日を記載しています。 [OpenAIの公式料金表](https://developers.openai.com/api/docs/pricing) · [GPT-6.1 Solのモデル情報](https://developers.openai.com/api/docs/models/gpt-6.1-sol) · [Claudeの公式料金表](https://platform.claude.com/docs/en/about-claude/pricing)
 
 ログに金額が記録されていれば、その値を表示します。金額の記録がないCodexの利用分は、利用日に適用される単価で見積もります。長文脈の料金は、利用イベントごとのトークン数を使って近似します。Fast／Priority処理の割増、Batch／Flex割引、地域別料金、ツール料金は加味しません。計算の対象はログから取得したトークン内訳で、Codexのキャッシュ作成トークンは含みません。Codexの自動レビューなどで適用単価が不明かつ記録金額もない場合は「算出不可」と表示します。
 

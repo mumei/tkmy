@@ -20,9 +20,9 @@ On macOS 26, if TKMY appears under **System Settings** → **Menu Bar** → **Al
 
 ## Status
 
-This repository contains an executable Swift Package implementation of the MVP. Amounts are estimates at API rates. Actual charges may differ.
+This repository contains an executable Swift Package implementation of the MVP.
 
-The bundled catalog includes GPT-6.1 Sol, GPT-6 Astra/Sol/Luna, GPT-5.6 Sol/Terra/Luna, earlier supported Codex models, and Claude Fable 5.1/5, Mythos 5.1/5, Opus 5.5/5/4.8/4.7/4.6/4.5, Sonnet 5/4.6, and Haiku 4.5. The catalog records its source URLs and review dates. [OpenAI pricing](https://developers.openai.com/api/docs/pricing) · [GPT-6.1 Sol model page](https://developers.openai.com/api/docs/models/gpt-6.1-sol) · [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing)
+The bundled catalog includes GPT-6.3 Astra, GPT-6.2 Astra/Sol, GPT-6.1 Sol, GPT-6 Astra/Sol/Luna, GPT-5.6 Sol/Terra/Luna, earlier supported Codex models, and Claude Fable 5.1/5, Mythos 5.1/5, Opus 5.5/5/4.8/4.7/4.6/4.5, Sonnet 5/4.6, and Haiku 4.5. The catalog records its source URLs and review dates. [OpenAI pricing](https://developers.openai.com/api/docs/pricing) · [GPT-6.1 Sol model page](https://developers.openai.com/api/docs/models/gpt-6.1-sol) · [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing)
 
 TKMY uses the cost recorded in the source when available. Otherwise, it estimates Codex costs with the catalog rates applicable on the usage date. It approximates long-context charges using the token counts in each usage event. Fast/Priority processing, Batch/Flex discounts, regional pricing, and tool charges are not inferred from local logs. Only token categories recorded in the logs can be priced. The Codex parser does not currently report cache-write tokens. TKMY shows the amount as unavailable if it has neither a recorded cost nor a known rate, including for Codex auto-review.
 
