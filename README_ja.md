@@ -20,13 +20,11 @@ macOS 26では、**システム設定** → **メニューバー** → **メニ�
 
 ## 開発状況
 
-このリポジトリには、MVPとして動作するSwift Packageの実装が含まれています。表示する料金は参考用の推定値であり、実際の請求額ではありません。価格を特定できないモデルは、`$0.00`ではなく算出不可として表示します。
+このリポジトリには、MVPとして動作するSwift Packageの実装が含まれています。
 
-同梱の価格表は、GPT-6.1 Sol、GPT-6 Astra／Sol／Luna、GPT-5.6 Sol／Terra／Luna、従来の対応Codexモデルに加え、Claude Fable 5.1／5、Mythos 5.1／5、Opus 5.5／5／4.8／4.7／4.6／4.5、Sonnet 5／4.6、Haiku 4.5に対応しています。OpenAIの料金は2026年9月30日に[公式料金表](https://developers.openai.com/api/docs/pricing)と[GPT-6.1 Solのモデル情報](https://developers.openai.com/api/docs/models/gpt-6.1-sol)で確認しました。Claudeの料金は2026年9月25日に[公式料金表](https://platform.claude.com/docs/en/about-claude/pricing)で確認しています。GPT-6.1 Solには標準・短文脈の料金を適用し、キャッシュ読み込みは100万トークンあたり$0.10です。`high`などの推論設定によってモデルIDは変わりません。GPT-5.6 Solには現在のキャンペーン単価、Sonnet 5には9月1日の値上げが撤回された標準単価を適用しています。Fable 5.1、Mythos 5.1、Opus 5.5には、引き下げ後のキャッシュ読み込み単価を適用します。
+同梱の価格表は、GPT-6.3 Astra、GPT-6.2 Astra／Sol、GPT-6.1 Sol、GPT-6 Astra／Sol／Luna、GPT-5.6 Sol／Terra／Luna、従来の対応Codexモデルに加え、Claude Fable 5.1／5、Mythos 5.1／5、Opus 5.5／5／4.8／4.7／4.6／4.5、Sonnet 5／4.6、Haiku 4.5に対応しています。価格表には料金の出典と確認日を記載しています。 [OpenAIの公式料金表](https://developers.openai.com/api/docs/pricing) · [GPT-6.1 Solのモデル情報](https://developers.openai.com/api/docs/models/gpt-6.1-sol) · [Claudeの公式料金表](https://platform.claude.com/docs/en/about-claude/pricing)
 
-**GPT-6.1 Solの対応状況（2026年10月6日）：** 料金変更は[PR #5](https://github.com/mumei/tkmy/pull/5)でmainに統合され、この1.0.10候補にも取り込みました。公開済み1.0.8の価格表には含まれていません。CodexのログにモデルIDとトークン数があれば表示でき、候補版では同梱の標準・短文脈料金で推定金額も計算します。ログに金額が記録されている場合は、その値を優先します。
-
-推定金額は、現在の価格表の標準単価で計算します。OpenAIモデルには短い入力向けの単価を使い、長い入力やFast／Priority処理の割増、Batch／Flex割引、地域別料金、ツール料金は加味しません。計算できるのはログから取得したトークン内訳のみで、Codexのキャッシュ作成トークンは現行の読み取り処理では取得しません。ログに金額が記録されていない過去の利用分も、現在の価格表で再計算します。金額が記録されている場合は、その値を優先します。価格表には公式情報の参照URLと取得日を記録し、料金を確認できていないモデルは算出不可として扱います。
+ログに金額が記録されていれば、その値を表示します。金額の記録がないCodexの利用分は、利用日に適用される単価で見積もります。長文脈の料金は、利用イベントごとのトークン数を使って近似します。Fast／Priority処理の割増、Batch／Flex割引、地域別料金、ツール料金は加味しません。計算の対象はログから取得したトークン内訳で、Codexのキャッシュ作成トークンは含みません。Codexの自動レビューなどで適用単価が不明かつ記録金額もない場合は「算出不可」と表示します。
 
 ## 動作要件
 

@@ -4,9 +4,11 @@ import UsageDomain
 public struct EventPrice: Equatable, Sendable {
     public enum Basis: Equatable, Sendable {
         case sourceReported
+        /// An estimate using published token rates. The event may not describe the full billing request.
         case catalog(canonicalModel: String)
         case noBillableTokens
         case unknownModel(requestedModel: String?)
+        case unknownRate(canonicalModel: String)
     }
 
     /// Nil means the event could not be priced. It is intentionally distinct from zero.
@@ -18,21 +20,33 @@ public struct EventPrice: Equatable, Sendable {
 
 public struct UsagePriceCalculator: Sendable {
     public static let microsPerMillionTokens: Int64 = 1_000_000
+    private static let standardShortContextInputLimit: Int64 = 272_000
     public let catalog: PricingCatalog
-    private let pricingByModelFamily: [String: ModelPricing]
+    private let pricingByModelFamily: [String: CatalogModel]
+
+    private struct CatalogModel: Sendable {
+        let model: ModelPricing
+        let periods: [ResolvedPricePeriod]
+        let hasContextTiers: Bool
+    }
 
     public init(catalog: PricingCatalog) throws {
         let validated = try catalog.validated()
         self.catalog = validated
-        var lookup: [String: ModelPricing] = [:]
+        let dateFormatter = PricingCatalog.pricingDateFormatter()
+        var lookup: [String: CatalogModel] = [:]
         for model in validated.models {
+            let periods = try model.resolvedPricePeriods(using: dateFormatter)
+            let entry = CatalogModel(
+                model: model, periods: periods, hasContextTiers: periods.contains { $0.longContextRates != nil }
+            )
             for name in [model.canonicalName] + model.aliases {
                 let key = PricingCatalog.removingSnapshotDate(
                     from: PricingCatalog.normalize(name)
                 )
                 // Preserve the catalog's existing first-match behavior if two
                 // reviewed aliases ever normalize to the same model family.
-                if lookup[key] == nil { lookup[key] = model }
+                if lookup[key] == nil { lookup[key] = entry }
             }
         }
         self.pricingByModelFamily = lookup
@@ -45,6 +59,10 @@ public struct UsagePriceCalculator: Sendable {
     /// Constant-time equivalent of `PricingCatalog.pricing(for:)` for hot
     /// ingestion and aggregation paths.
     public func pricing(for modelName: String) -> ModelPricing? {
+        catalogModel(for: modelName)?.model
+    }
+
+    private func catalogModel(for modelName: String) -> CatalogModel? {
         let key = PricingCatalog.removingSnapshotDate(
             from: PricingCatalog.normalize(modelName)
         )
@@ -62,12 +80,24 @@ public struct UsagePriceCalculator: Sendable {
             return EventPrice(costMicrosUSD: 0, basis: .noBillableTokens)
         }
         guard let requestedModel = event.model,
-              let model = pricing(for: requestedModel) else {
+              let entry = catalogModel(for: requestedModel) else {
             return EventPrice(costMicrosUSD: nil, basis: .unknownModel(requestedModel: event.model))
         }
 
-        let cost = try calculate(tokens: event.tokens, rates: model.rates)
-        return EventPrice(costMicrosUSD: cost, basis: .catalog(canonicalModel: model.canonicalName))
+        let canonicalName = entry.model.canonicalName
+        guard let period = entry.periods.first(where: { $0.contains(event.occurredAt) }) else {
+            return EventPrice(costMicrosUSD: nil, basis: .unknownRate(canonicalModel: canonicalName))
+        }
+
+        // Codex stores uncached input and cache reads separately. Their sum approximates
+        // request input size, without counting output or charging cached input twice.
+        let limit = Self.standardShortContextInputLimit
+        let exceedsShortContext = event.tokens.input > limit || event.tokens.cacheRead > limit - event.tokens.input
+        let rates = exceedsShortContext && entry.hasContextTiers ? period.longContextRates : period.rates
+        guard let rates, let cost = try calculate(tokens: event.tokens, rates: rates) else {
+            return EventPrice(costMicrosUSD: nil, basis: .unknownRate(canonicalModel: canonicalName))
+        }
+        return EventPrice(costMicrosUSD: cost, basis: .catalog(canonicalModel: canonicalName))
     }
 
     /// Aggregates events using the supplied calendar, making the API suitable for local-day UI reports.
@@ -146,8 +176,8 @@ public struct UsagePriceCalculator: Sendable {
         }
     }
 
-    private func calculate(tokens: TokenBreakdown, rates: TokenRates) throws -> Int64 {
-        let pairs: [(Int64, Int64)] = [
+    private func calculate(tokens: TokenBreakdown, rates: TokenRates) throws -> Int64? {
+        let pairs: [(Int64, Int64?)] = [
             (tokens.input, rates.input),
             (tokens.output, rates.output),
             (tokens.cacheCreate5m, rates.cacheCreate5m),
@@ -155,7 +185,8 @@ public struct UsagePriceCalculator: Sendable {
             (tokens.cacheRead, rates.cacheRead),
         ]
         var numerator: Int64 = 0
-        for (tokenCount, rate) in pairs {
+        for (tokenCount, rate) in pairs where tokenCount != 0 {
+            guard let rate else { return nil }
             let (product, productOverflow) = tokenCount.multipliedReportingOverflow(by: rate)
             guard !productOverflow else { throw UsagePricingError.costOverflow }
             let (sum, sumOverflow) = numerator.addingReportingOverflow(product)

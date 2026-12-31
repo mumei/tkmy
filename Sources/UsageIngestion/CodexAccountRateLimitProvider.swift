@@ -82,6 +82,7 @@ public struct CodexAccountRateLimitProvider: Sendable {
 
     static func account(from data: Data) -> QuotaAccount? {
         guard let object = IngestionSupport.jsonObject(data),
+              object["error"] == nil,
               let result = object["result"] as? [String: Any],
               let account = result["account"] as? [String: Any],
               account["type"] as? String == "chatgpt",
@@ -126,24 +127,34 @@ public struct CodexAccountRateLimitProvider: Sendable {
         func send(_ message: [String: Any]) throws {
             var data = try JSONSerialization.data(withJSONObject: message)
             data.append(0x0A)
+            if let id = message["id"] as? Int {
+                collector.expectResponse(for: id)
+            }
             try input.fileHandleForWriting.write(contentsOf: data)
         }
         do {
             try process.run()
-            let deadline = Date().addingTimeInterval(timeout)
+            let deadline = DispatchTime.now() + timeout
             try send(["id": 1, "method": "initialize", "params": ["clientInfo": ["name": "tkmy", "title": "TKMY", "version": "1"], "capabilities": [:]]])
             guard let initialized = collector.wait(for: 1, until: deadline),
-                  IngestionSupport.jsonObject(initialized)?["error"] == nil else { return nil }
+                  IngestionSupport.jsonObject(initialized.data)?["error"] == nil else { return nil }
             try send(["method": "initialized"])
             try send(["id": 3, "method": "account/read", "params": ["refreshToken": false]])
-            guard let beforeData = collector.wait(for: 3, until: deadline), let before = account(from: beforeData) else { return nil }
-            if identityOnly { return (before, []) }
+            guard let baseline = collector.wait(for: 3, until: deadline),
+                  let before = account(from: baseline.data) else { return nil }
+            if identityOnly {
+                guard collector.isStable(since: baseline) else { return nil }
+                return (before, [])
+            }
             try send(["id": 2, "method": "account/rateLimits/read", "params": NSNull()])
-            guard let quotaData = collector.wait(for: 2, until: deadline) else { return nil }
+            guard let quota = collector.wait(for: 2, until: deadline),
+                  baseline.position < quota.position else { return nil }
             try send(["id": 4, "method": "account/read", "params": ["refreshToken": false]])
-            guard let afterData = collector.wait(for: 4, until: deadline), let after = account(from: afterData),
-                  before.id == after.id, !collector.accountChanged else { return nil }
-            return (after, snapshots(from: quotaData, observedAt: observedAt))
+            guard let confirmation = collector.wait(for: 4, until: deadline),
+                  quota.position < confirmation.position,
+                  let after = account(from: confirmation.data),
+                  before.id == after.id, collector.isStable(since: baseline) else { return nil }
+            return (after, snapshots(from: quota.data, observedAt: observedAt))
         } catch { return nil }
     }
 
@@ -241,39 +252,67 @@ public struct CodexAccountRateLimitProvider: Sendable {
     }
 }
 
-private final class CodexRateLimitOutputCollector: @unchecked Sendable {
+final class CodexRateLimitOutputCollector: @unchecked Sendable {
+    struct Response {
+        let data: Data
+        let position: Int
+    }
+
     private let lock = NSLock()
     private let semaphore = DispatchSemaphore(value: 0)
     private var remainder = Data()
-    private var responses: [Int: Data] = [:]
+    private var pendingResponseIDs: Set<Int> = []
+    private var responses: [Int: Response] = [:]
     private var receivedBytes = 0
     private var finished = false
-    private var changed = false
-    var accountChanged: Bool { lock.withLock { changed } }
+    private var invalid = false
+    private var position = 0
+    private var lastAccountUpdatePosition = 0
+
+    func expectResponse(for id: Int) {
+        _ = lock.withLock { pendingResponseIDs.insert(id) }
+    }
+
+    func isStable(since baseline: Response) -> Bool {
+        // Only updates after the verified response invalidate the session.
+        lock.withLock { !invalid && lastAccountUpdatePosition < baseline.position }
+    }
 
     func append(_ data: Data) {
         lock.withLock {
-            guard !finished else { return }
+            guard !finished, !invalid else { return }
             receivedBytes += data.count
-            guard receivedBytes <= 1_048_576 else { finished = true; return }
+            guard receivedBytes <= 1_048_576 else { invalid = true; return }
             remainder.append(data)
             while let newline = remainder.firstIndex(of: 0x0A) {
                 let line = Data(remainder[..<newline])
                 remainder.removeSubrange(...newline)
                 guard let object = IngestionSupport.jsonObject(line) else { continue }
-                if object["method"] as? String == "account/updated" { changed = true }
-                if let id = object["id"] as? Int, (1...4).contains(id) { responses[id] = line }
+                position += 1
+                if object["method"] as? String == "account/updated" {
+                    lastAccountUpdatePosition = position
+                    continue
+                }
+                guard object["method"] == nil, let number = object["id"] as? NSNumber,
+                      CFGetTypeID(number) != CFBooleanGetTypeID(),
+                      let id = Int(exactly: number.doubleValue), (1...4).contains(id) else { continue }
+                // Never buffer a reply to a request we haven't started sending or already answered.
+                guard pendingResponseIDs.remove(id) != nil, responses[id] == nil else {
+                    invalid = true
+                    return
+                }
+                responses[id] = Response(data: line, position: position)
             }
         }
         semaphore.signal()
     }
     func finish() { lock.withLock { finished = true }; semaphore.signal() }
-    func wait(for id: Int, until deadline: Date) -> Data? {
+    func wait(for id: Int, until deadline: DispatchTime) -> Response? {
         while true {
-            let state = lock.withLock { (responses[id], finished) }
-            if let response = state.0 { return response }
-            guard !state.1, deadline > Date(),
-                  semaphore.wait(timeout: .now() + deadline.timeIntervalSinceNow) == .success else { return nil }
+            let state = lock.withLock { (response: invalid ? nil : responses[id], done: finished || invalid) }
+            guard DispatchTime.now() < deadline else { return nil }
+            if let response = state.response { return response }
+            guard !state.done, semaphore.wait(timeout: deadline) == .success else { return nil }
         }
     }
 }
